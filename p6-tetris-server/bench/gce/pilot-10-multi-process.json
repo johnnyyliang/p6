@@ -1,0 +1,53 @@
+{
+  "mode": "multi-process",
+  "phase": "pilot",
+  "bots": 10,
+  "server": {
+    "matches": 71,
+    "intervals": 2569,
+    "tick_interval_us": {
+      "p50": 17126,
+      "p95": 17178,
+      "p99": 17201
+    },
+    "tick_lateness_us": {
+      "p50": 54,
+      "p95": 500,
+      "p99": 534
+    },
+    "queue_us": {
+      "p50": 40087,
+      "p95": 307894,
+      "p99": 523392
+    },
+    "mean_fun": 0.9352,
+    "peak_pss_kib": 2433,
+    "mean_cpu_percent": 1.0,
+    "head_to_head": {
+      "mixed/bad mixed": 14,
+      "bad/bad draw": 39,
+      "good/bad good": 5,
+      "mixed/mixed draw": 5,
+      "good/mixed good": 3
+    },
+    "tail_games_excluded": 5
+  },
+  "client": {
+    "bots": 10,
+    "seconds": 12.001,
+    "mean_active_fraction": 0.8549,
+    "mean_playing_fraction": 0.7351,
+    "peak_active_bots": 10,
+    "peak_playing_bots": 10,
+    "completed_bot_sessions": {
+      "mixed-bot WIN": 15,
+      "bad-bot LOSE": 20,
+      "bad-bot DRAW": 80,
+      "good-bot WIN": 8,
+      "mixed-bot DRAW": 10,
+      "mixed-bot LOSE": 3
+    },
+    "prefix": "load-33ce214e9c0e",
+    "generator_tree_cpu_percent": 2.65
+  }
+}

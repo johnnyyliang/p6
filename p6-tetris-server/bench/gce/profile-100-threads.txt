@@ -1,0 +1,98 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 9  of event 'cpu-clock:u'
+# Event count (approx.): 90909090
+#
+# Overhead  Command        Symbol                    IPC   [IPC Coverage]
+# ........  .............  ........................  ....................
+#
+    11.11%  :3983          [.] __vdso_clock_gettime  -      -            
+            |
+            ---__vdso_clock_gettime
+               clock_gettime
+               _RNvNtCsbhv32T3XUV6_13tetris_server7session3run
+               _RINvNtNtCs6ZjlLoI6YmX_3std3sys9backtrace28___rust_begin_short_backtraceNCNvMNtCsbhv32T3XUV6_13tetris_server7workersNtB1c_7Workers6launch0uEB1e_
+               _RNSNvYNCINvNtNtCs6ZjlLoI6YmX_3std6thread9lifecycle15spawn_uncheckedNCNvMNtCsbhv32T3XUV6_13tetris_server7workersNtB18_7Workers6launch0uEs_0INtNtNtCsc36rpYXAlPq_4core3ops8function6FnOnceuE9call_once6vtableB1a_
+               _RNvNvMs0_NtNtNtCs6ZjlLoI6YmX_3std3sys6thread4unixNtB7_6Thread3new12thread_start
+               0x7f51ad7fa8bb
+
+    11.11%  :4001          [.] 0x000000000009a72e    -      -            
+            |
+            ---0x7f51ad80272e
+               _RNvNtCsbhv32T3XUV6_13tetris_server7session3run
+               _RINvNtNtCs6ZjlLoI6YmX_3std3sys9backtrace28___rust_begin_short_backtraceNCNvMNtCsbhv32T3XUV6_13tetris_server7workersNtB1c_7Workers6launch0uEB1e_
+               _RNSNvYNCINvNtNtCs6ZjlLoI6YmX_3std6thread9lifecycle15spawn_uncheckedNCNvMNtCsbhv32T3XUV6_13tetris_server7workersNtB18_7Workers6launch0uEs_0INtNtNtCsc36rpYXAlPq_4core3ops8function6FnOnceuE9call_once6vtableB1a_
+               _RNvNvMs0_NtNtNtCs6ZjlLoI6YmX_3std3sys6thread4unixNtB7_6Thread3new12thread_start
+               0x7f51ad7fa8bb
+
+    11.11%  :4031          [.] __poll                -      -            
+            |
+            ---__poll
+               _RNvNtCsbhv32T3XUV6_13tetris_server7session3run
+               _RINvNtNtCs6ZjlLoI6YmX_3std3sys9backtrace28___rust_begin_short_backtraceNCNvMNtCsbhv32T3XUV6_13tetris_server7workersNtB1c_7Workers6launch0uEB1e_
+               _RNSNvYNCINvNtNtCs6ZjlLoI6YmX_3std6thread9lifecycle15spawn_uncheckedNCNvMNtCsbhv32T3XUV6_13tetris_server7workersNtB18_7Workers6launch0uEs_0INtNtNtCsc36rpYXAlPq_4core3ops8function6FnOnceuE9call_once6vtableB1a_
+               _RNvNvMs0_NtNtNtCs6ZjlLoI6YmX_3std3sys6thread4unixNtB7_6Thread3new12thread_start
+               0x7f51ad7fa8bb
+
+    11.11%  :4042          [.] 0x000000000009a72e    -      -            
+            |
+            ---0x7f51ad80272e
+               _RNvNtCsbhv32T3XUV6_13tetris_server7session3run
+               _RINvNtNtCs6ZjlLoI6YmX_3std3sys9backtrace28___rust_begin_short_backtraceNCNvMNtCsbhv32T3XUV6_13tetris_server7workersNtB1c_7Workers6launch0uEB1e_
+               _RNSNvYNCINvNtNtCs6ZjlLoI6YmX_3std6thread9lifecycle15spawn_uncheckedNCNvMNtCsbhv32T3XUV6_13tetris_server7workersNtB18_7Workers6launch0uEs_0INtNtNtCsc36rpYXAlPq_4core3ops8function6FnOnceuE9call_once6vtableB1a_
+               _RNvNvMs0_NtNtNtCs6ZjlLoI6YmX_3std3sys6thread4unixNtB7_6Thread3new12thread_start
+               0x7f51ad7fa8bb
+
+    11.11%  :4131          [.] 0x000000000009a72e    -      -            
+            |
+            ---0x7f51ad80272e
+               _RNvNtCsbhv32T3XUV6_13tetris_server7session3run
+               _RINvNtNtCs6ZjlLoI6YmX_3std3sys9backtrace28___rust_begin_short_backtraceNCNvMNtCsbhv32T3XUV6_13tetris_server7workersNtB1c_7Workers6launch0uEB1e_
+               _RNSNvYNCINvNtNtCs6ZjlLoI6YmX_3std6thread9lifecycle15spawn_uncheckedNCNvMNtCsbhv32T3XUV6_13tetris_server7workersNtB18_7Workers6launch0uEs_0INtNtNtCsc36rpYXAlPq_4core3ops8function6FnOnceuE9call_once6vtableB1a_
+               _RNvNvMs0_NtNtNtCs6ZjlLoI6YmX_3std3sys6thread4unixNtB7_6Thread3new12thread_start
+               0x7f51ad7fa8bb
+
+    11.11%  tetris-game    [.] __poll                -      -            
+            |
+            ---__poll
+               _RNvNtCsbhv32T3XUV6_13tetris_server7session3run
+               _RINvNtNtCs6ZjlLoI6YmX_3std3sys9backtrace28___rust_begin_short_backtraceNCNvMNtCsbhv32T3XUV6_13tetris_server7workersNtB1c_7Workers6launch0uEB1e_
+               _RNSNvYNCINvNtNtCs6ZjlLoI6YmX_3std6thread9lifecycle15spawn_uncheckedNCNvMNtCsbhv32T3XUV6_13tetris_server7workersNtB18_7Workers6launch0uEs_0INtNtNtCsc36rpYXAlPq_4core3ops8function6FnOnceuE9call_once6vtableB1a_
+               _RNvNvMs0_NtNtNtCs6ZjlLoI6YmX_3std3sys6thread4unixNtB7_6Thread3new12thread_start
+               0x7f51ad7fa8bb
+
+    11.11%  tetris-server  [.] cfree                 -      -            
+            |
+            ---cfree
+               0x171
+
+    11.11%  tetris-server  [.] setsockopt            -      -            
+            |
+            ---setsockopt
+               _RNvNtCsbhv32T3XUV6_13tetris_server5lobby5serve
+               _RNvCsbhv32T3XUV6_13tetris_server4main
+               _RINvNtNtCs6ZjlLoI6YmX_3std3sys9backtrace28___rust_begin_short_backtraceFENtNtB6_7process8ExitCodeB19_ECsbhv32T3XUV6_13tetris_server
+               _RNCINvNtCs6ZjlLoI6YmX_3std2rt10lang_startNtNtB6_7process8ExitCodeE0Csbhv32T3XUV6_13tetris_server.llvm.13821859411697754192
+               _RNvNtCs6ZjlLoI6YmX_3std2rt19lang_start_internal
+               main
+               0x7f51ad791ca8
+
+    11.11%  tetris-server  [.] 0x000000000009a72e    -      -            
+            |
+            ---0x7f51ad80272e
+               _RNvNtCsbhv32T3XUV6_13tetris_server5lobby5serve
+               _RNvCsbhv32T3XUV6_13tetris_server4main
+               _RINvNtNtCs6ZjlLoI6YmX_3std3sys9backtrace28___rust_begin_short_backtraceFENtNtB6_7process8ExitCodeB19_ECsbhv32T3XUV6_13tetris_server
+               _RNCINvNtCs6ZjlLoI6YmX_3std2rt10lang_startNtNtB6_7process8ExitCodeE0Csbhv32T3XUV6_13tetris_server.llvm.13821859411697754192
+               _RNvNtCs6ZjlLoI6YmX_3std2rt19lang_start_internal
+               main
+               0x7f51ad791ca8
+
+
+
+#
+# (Tip: Search options using a keyword: perf report -h <keyword>)
+#

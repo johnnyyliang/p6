@@ -1,0 +1,153 @@
+#!/usr/bin/env python3
+"""Run N concurrent instances of the release tetris-client against a server."""
+import argparse
+import asyncio
+from collections import Counter
+import json
+import math
+import os
+from pathlib import Path
+import random
+import sys
+import time
+import uuid
+
+ROOT = Path(__file__).resolve().parent
+
+
+class Workload:
+    def __init__(self, args):
+        self.args = args
+        self.playing = self.active = self.peak = self.peak_playing = 0
+        self.active_seconds = self.playing_seconds = 0.0
+        self.previous = time.monotonic()
+        self.results = Counter()
+
+    def transition(self, active=0, playing=0):
+        now = time.monotonic()
+        dt = now - self.previous
+        self.active_seconds += dt * self.active
+        self.playing_seconds += dt * self.playing
+        self.previous = now
+        self.active += active
+        self.playing += playing
+        self.peak = max(self.peak, self.active)
+        self.peak_playing = max(self.peak_playing, self.playing)
+
+    async def client(self, command, name, bot):
+        args = [self.args.client, "--server", self.args.server, command, "--username", name]
+        if command == "matchmake":
+            args.extend(["--resources", self.args.resources, "--bot", bot])
+        proc = await asyncio.create_subprocess_exec(*args, stdout=asyncio.subprocess.PIPE,
+                                                    stderr=asyncio.subprocess.STDOUT)
+        active = playing = False
+        result = None
+        last_line = ""
+        try:
+            async for line in proc.stdout:
+                last_line = line.decode(errors="replace").strip()
+                fields = last_line.split()
+                if fields == ["QUEUING"]:
+                    self.transition(active=1)
+                    active = True
+                elif fields[:1] == ["GAME_START"]:
+                    self.transition(playing=1)
+                    playing = True
+                elif fields[:1] in (["GAMEOVER"], ["GAME_OVER"]):
+                    result = fields[1]
+            if await proc.wait() != 0:
+                raise RuntimeError(f"{name} {command} exited with status {proc.returncode}: {last_line}")
+            if command == "matchmake" and result is None:
+                raise RuntimeError(f"{name}: missing game result")
+            return result
+        finally:
+            if active or playing:
+                self.transition(active=-int(active), playing=-int(playing))
+            if proc.returncode is None:
+                try:
+                    proc.terminate()
+                except ProcessLookupError:
+                    pass
+                await proc.wait()
+
+    async def bot(self, index, registered):
+        name = f"{self.args.prefix}-{index}"
+        strategy = ("good-bot", "mixed-bot", "bad-bot")[index % 3]
+        rng = random.Random(self.args.seed + index)
+        # Limit simultaneous startup forks. Every bot joins the workload
+        # together once registration is complete.
+        async with self.registrations:
+            await self.client("register", name, strategy)
+        registered.set()
+        await self.start.wait()
+        await asyncio.sleep(rng.uniform(0, min(1.0, self.args.seconds / 10)))
+        while True:
+            begin = time.monotonic()
+            result = await self.client("matchmake", name, strategy)
+            self.results[f"{strategy} {result}"] += 1
+            # Expected idle time is 1/4 of time spent in matchmaking and play.
+            mean_idle = max(0.001, (time.monotonic() - begin) / 4)
+            await asyncio.sleep(rng.expovariate(1 / mean_idle))
+
+    async def run(self):
+        self.registrations = asyncio.Semaphore(32)
+        self.start = asyncio.Event()
+        registered = [asyncio.Event() for _ in range(self.args.N)]
+        tasks = [asyncio.create_task(self.bot(i, r)) for i, r in enumerate(registered)]
+        async def clock():
+            await asyncio.gather(*(r.wait() for r in registered))
+            self.previous = self.started = time.monotonic()
+            self.start.set()
+            await asyncio.sleep(self.args.seconds)
+
+        timer = asyncio.create_task(clock())
+        try:
+            done, _ = await asyncio.wait([timer, *tasks], return_when=asyncio.FIRST_COMPLETED)
+            for task in done:
+                task.result()
+            self.transition()
+            elapsed = time.monotonic() - self.started
+            summary = dict(bots=self.args.N, seconds=round(elapsed, 3),
+                           mean_active_fraction=round(self.active_seconds / elapsed / self.args.N, 4),
+                           mean_playing_fraction=round(self.playing_seconds / elapsed / self.args.N, 4),
+                           peak_active_bots=self.peak, peak_playing_bots=self.peak_playing,
+                           completed_bot_sessions=dict(self.results), prefix=self.args.prefix)
+            print(json.dumps(summary), flush=True)
+        finally:
+            for task in [timer, *tasks]:
+                task.cancel()
+            await asyncio.gather(timer, *tasks, return_exceptions=True)
+
+
+def main():
+    cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument("N", type=int)
+    cli.add_argument("--server", required=True)
+    cli.add_argument("--seconds", type=float, default=1800)
+    cli.add_argument("--client", type=Path, default=ROOT / "target/release/tetris-client")
+    cli.add_argument("--resources", type=Path, default=ROOT / "resources")
+    cli.add_argument("--prefix", default="load-" + uuid.uuid4().hex[:12])
+    cli.add_argument("--seed", type=int, default=4414)
+    args = cli.parse_args()
+    if args.N < 2 or not math.isfinite(args.seconds) or args.seconds <= 0:
+        cli.error("N must be at least two and seconds must be positive")
+    longest = f"{args.prefix}-{args.N - 1}"
+    if not longest.isascii() or not longest.isprintable() or " " in longest or len(longest) > 32:
+        cli.error("prefix must produce valid protocol usernames")
+    # Debian 12's Python defaults to one waiter thread per client process.
+    # A pidfd lets the same event loop reap all clients on supported kernels.
+    if sys.platform == "linux" and (3, 9) <= sys.version_info[:2] < (3, 12):
+        try:
+            os.close(os.pidfd_open(os.getpid()))
+        except (AttributeError, OSError):
+            pass
+        else:
+            asyncio.get_event_loop_policy().set_child_watcher(asyncio.PidfdChildWatcher())
+    try:
+        asyncio.run(Workload(args).run())
+    except (OSError, RuntimeError) as e:
+        sys.exit(str(e))
+
+
+if __name__ == "__main__":
+    main()

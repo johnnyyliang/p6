@@ -1,0 +1,141 @@
+\documentclass[11pt,letterpaper]{article}
+\usepackage[margin=0.84in,top=0.78in,bottom=0.86in,footskip=0.42in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{tgpagella,sourcesanspro,microtype,booktabs,array,tabularx,xcolor,fancyhdr}
+\usepackage[hidelinks]{hyperref}
+\definecolor{ink}{HTML}{19384B}
+\definecolor{teal}{HTML}{086761}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt}
+\setlength{\headheight}{14pt}
+\renewcommand{\arraystretch}{1.13}
+\pagestyle{fancy}\fancyhf{}\renewcommand{\headrulewidth}{0pt}
+\lfoot{\small\sffamily CS 4414/5416 \quad Project 6 \quad|\quad AI-assisted report draft}
+\rfoot{\small\sffamily\thepage}
+\newcommand{\heading}[1]{\par\noindent{\sffamily\bfseries\LARGE\color{ink}#1}\par\vspace{2pt}}
+\newcommand{\sub}[1]{\par\addvspace{4pt}\noindent{\sffamily\bfseries\large\color{teal}#1}\par\nobreak}
+\newcommand{\captionline}[1]{\par\noindent{\small\sffamily\bfseries #1}\par\nobreak}
+\newcommand{\code}[1]{\texttt{\detokenize{#1}}}
+\hypersetup{pdftitle={A 60 Hz Tetris server},pdfauthor={AI-assisted technical draft},pdfsubject={Project 6 design and Google Compute Engine pilots}}
+\begin{document}
+{\sffamily\small\bfseries\color{teal} SYSTEMS PROGRAMMING \quad / \quad PROJECT 6}\par
+{\sffamily\bfseries\fontsize{31}{34}\selectfont\color{ink} A 60 Hz Tetris server}\par
+{\sffamily\large Threads, processes and async tasks on Google Compute Engine}\par
+\medskip
+At 100 registered bots, the threaded server had the lowest 99th-percentile tick lateness (0.53 ms), while the async server had the smallest sampled memory footprint (2.39 MiB). All three modes paired at least 92 bots into simultaneous games. These figures come from 12-second pilots. The assignment's 30-minute runs and the search for a saturation point remain outstanding.
+
+\sub{One game engine, three worker designs}
+The server advances the P5 two-board simulator once every 16.67 ms. Each player has one input slot. The first valid action fills it. The server discards extra inputs until the next tick and substitutes \code{E} for an empty slot. At the tick, the server consumes both slots and broadcasts the actions it applied. Each client advances its local copy from that frame. This keeps both bots synchronized when a proposed move arrives late. Replaying a saved match from each mode in the original P5 executable reproduced both final boards.
+
+\textbf{Threads.} Each pair gets one OS thread. Its loop calls \code{poll} on both TCP sockets and a Unix control socket, with a timeout to the next absolute tick deadline. The thread owns the boards and buffered writes. This is the simplest implementation to follow because readiness, ticks and game completion share a single sequential loop.
+
+\textbf{Processes.} The lobby executes a fresh copy of the server per game. The child inherits the player sockets through standard input and output and a separate descriptor for the result. It loads the game resources and runs the same polling loop. The parent reaps finished children without blocking. Per-game address spaces isolate failures and introduce process startup and resource loading on every match.
+
+\textbf{Async.} A Tokio task owns each match. It awaits either socket's readiness or the tick deadline, then runs the same game transition. The tasks share a runtime and immutable resources. File writes for completed traces and timing records run on the blocking pool so a disk write cannot occupy an async worker for its duration.
+
+\sub{Matchmaking and leaderboard consistency}
+One lobby owns registrations, queue membership and ratings. Every 40 ms it considers the oldest ticket, looks up the nearest Elo using an ordered rating index, and breaks equally close choices by ticket age. Its initial 32-point window grows one point every 5 ms and opens fully at two seconds. Other eligible pairs can proceed while a player waits.
+
+Each worker reports its result over its control socket. The lobby appends one journal entry, updates both players, and acknowledges the worker before it sends \code{GAMEOVER}. Serial ownership keeps matchmaking and both rating changes consistent without a shared-state mutex. On restart the lobby replays complete journal entries and truncates a partial final entry. A file lock prevents a second lobby from writing the same journal.
+
+\newpage
+\heading{What the cloud runs measured}
+One Debian 13 \code{c4d-highcpu-2} VM ran the server and a second identical VM ran every bot over private IPv4 in \code{us-central1-c} (region \code{us-central1}). Ten pings averaged 0.179 ms and peaked at 0.830 ms. Both machines used the same x86-64 Rust 1.98.0 release binaries with profiling symbols and frame pointers.
+
+Each run started with an empty journal and Elo 1000 for every bot. The generator registered all bots before starting its clock, staggered their first arrivals over one second, and requeued each bot after an exponential delay averaging one quarter of its preceding queue-plus-game time. This targets about 80\% active bots and spreads arrivals. One third of registrations used each strategy, up to rounding. The generator seed was 4414. Games had an 18,000-tick limit.
+
+\captionline{Table 1. VM cost and achieved concurrency in the six 12-second pilots}
+{\centering\small
+\begin{tabular}{rlrrrrrr}
+\toprule
+Bots & Mode & Games & Peak playing & Active \% & PSS (MiB) & Server CPU \% & Client CPU \%\\
+\midrule
+10 & Threads & 68 & 10 & 86.7 & 1.37 & 0.67 & 2.62\\
+10 & Processes & 71 & 10 & 85.5 & 2.38 & 1.00 & 2.65\\
+10 & Async & 71 & 10 & 85.4 & 1.42 & 0.69 & 2.64\\
+\addlinespace
+100 & Threads & 862 & 92 & 82.6 & 2.86 & 6.25 & 26.79\\
+100 & Processes & 862 & 94 & 82.7 & 10.02 & 11.55 & 24.48\\
+100 & Async & 861 & 95 & 82.4 & 2.39 & 8.50 & 27.33\\
+\bottomrule
+\end{tabular}\par}
+{\small Peak playing counts bots. Active is the mean fraction playing or queued. Games counts starts, including games ended by client disconnects at shutdown. For each VM, 100\% CPU represents one fully occupied logical CPU.}\par
+
+The Linux sampler read \code{/proc} about once per second. It summed proportional set size (PSS) across the lobby and live game processes, counting each process's share of shared pages. The table reports the largest sampled sum. Server CPU uses time-weighted differences in cumulative CPU time, including reaped children. Client CPU covers the generator and client subprocesses. Server sampling also covered registration and teardown.
+
+\captionline{Table 2. Tick timing and matchmaking in the same pilots}
+{\centering\small
+\begin{tabular}{rlrrrrr}
+\toprule
+Bots & Mode & Median interval & p99 interval & p99 lateness & p95 queue & Mean fairness\\
+\midrule
+10 & Threads & 17.125 & 17.199 & 0.540 & 398.1 & 0.920\\
+10 & Processes & 17.126 & 17.201 & 0.534 & 307.9 & 0.935\\
+10 & Async & 16.602 & 17.764 & 1.053 & 322.3 & 0.931\\
+\addlinespace
+100 & Threads & 16.534 & 17.277 & 0.528 & 61.4 & 0.983\\
+100 & Processes & 16.565 & 17.404 & 0.568 & 60.0 & 0.981\\
+100 & Async & 16.765 & 17.940 & 1.483 & 60.1 & 0.981\\
+\bottomrule
+\end{tabular}\par}
+{\small All times are milliseconds. For wake timestamp $t_k$ and period $T=1/60$ s, interval is $t_k-t_{k-1}$ and lateness is $t_k-(t_0+kT)$. Timestamps stay in memory until game end. Percentiles pool all tick observations or both players' queue waits within one run.}\par
+
+At 100 bots, the process server used 4.20 times the async server's peak PSS. Threads had the tightest timing tail at that population. Queue p95 fell from 308--398 ms to 60--61 ms as the pool grew. More eligible opponents in each matchmaking batch could explain this change. Each cell represents one short run, so the small differences among modes' queue times carry little weight.
+
+\newpage
+\heading{Where the work went}
+At 100 bots the median game in each pilot produced just 11 measured tick intervals, about 0.18 seconds between the first and last recorded tick. This workload repeatedly pays to create and retire workers. Each new process reloads resources and has its own private pages. That makes the process design a plausible explanation for its higher PSS and CPU demand. The measurements do not isolate the cost of a spawn from the cost of simulating a game.
+
+\captionline{Table 3. Separate 25-second profiling runs at 100 bots}
+{\centering\small
+\begin{tabular}{lrrrrr}
+\toprule
+Mode & Games & Peak PSS (MiB) & Server CPU \% & p99 lateness (ms) & CPU samples\\
+\midrule
+Threads & 1,734 & 3.21 & 8.84 & 0.530 & 9\\
+Processes & 1,728 & 10.38 & 12.60 & 0.596 & 27\\
+Async & 1,757 & 2.76 & 8.31 & 1.303 & 64\\
+\bottomrule
+\end{tabular}\par}
+The profiler sampled user-space CPU at 99 Hz over a portion of each workload. In async mode, 15 of 64 samples had a TCP read on the call stack beneath one unresolved instruction address. Five other samples landed in Tokio's readiness-future poll. The threaded profile captured socket polling and clock reads. The process profile included command setup and game ticks. These stacks identify paths worth measuring. The sample counts and exclusion of kernel execution leave the dominant source of tick lateness open.
+
+\sub{Memory and the next optimization}
+The thread and async implementations already share immutable P5 resources through \code{Arc}. Each match owns its boards and buffers its timestamps until game end. No controlled before-and-after run isolated these changes. A useful next experiment would replace the per-game vector of full timestamps with compact offsets from the first tick, then replay a long game and verify that the exported microsecond intervals and lateness agree. The current short matches give little evidence about this buffer at the five-minute limit.
+
+\sub{Bot strength and what the fairness score misses}
+The strongest competition entry is \code{good-bot}, the P5 placement bot. It evaluates reachable landings using holes, heights, surface roughness and cleared lines. The P6 mixed variant follows that policy but overrides roughly one move in six with a hard drop. The weak bot hard-drops every turn. The network client advances all three strategies from the server's applied moves.
+
+\captionline{Table 4. Cross-strategy results pooled across all nine runs}
+{\centering\small
+\begin{tabular}{llrr}
+\toprule
+First strategy & Opponent & First strategy wins / games & Mean predicted score\\
+\midrule
+Placement & Mixed & 273 / 273 & 0.523\\
+Placement & Hard-drop & 120 / 120 & 0.518\\
+Mixed & Hard-drop & 525 / 525 & 0.534\\
+\bottomrule
+\end{tabular}\par}
+For this comparison, the final $\lceil N/2\rceil$ results of each run were excluded to reduce shutdown forfeits. This discarded 315 of 8,014 results. The retained sample favored short games, and repeated bot pairings were dependent. The observed sweep describes these games. Longer matches and other opponents could change it.
+
+\newpage
+\heading{Choosing a server at larger scale}
+Elo supplies a compact matchmaking signal. For rating difference $R_B-R_A$, the expected score of player A is $p_A=1/(1+10^{(R_B-R_A)/400})$. The winner scores 1, a draw scores 0.5, and the loser scores 0. Both ratings change by equal and opposite rounded increments with $K=32$. The reported fairness metric is $1-|2p_A-1|$, which equals 1 for any equally rated pair.
+
+That definition explains why mean fairness could exceed 0.98 while every retained cross-strategy game went to the stronger policy. All players started at 1000, the matchmaker favored nearby ratings, and short mirror matches counted heavily. Of the 7,699 retained games, 5,932 were hard-drop mirror draws. Elo is useful for ordering opponents, but its early predictions were poorly calibrated for these cross-strategy pairs. Recording empirical scores by predicted-score band, plus the draw rate in each band, would distinguish close competition from two bots repeatedly topping out together.
+
+\sub{One million connected clients}
+For a service with many mostly waiting connections, the design choice would be sharded async I/O. At the largest measured population async used the least PSS, while the threaded implementation delivered tighter tick timing. Assigning many games to each runtime limits the number of OS workers. Sharding would also remove the current single lobby's need to rebuild and scan one global descriptor list. The million-client case is an architectural projection. The largest experiment had 100 bots and the client VM used more CPU than the server in every 12-second pilot.
+
+The amount of active play matters. If one million clients were all playing, 500,000 two-player games at 60 Hz would require 30 million game ticks and 60 million outgoing per-player frame messages per second before accounting for input. Async I/O alone cannot remove that work. Keeping both seats on one game shard would localize each tick, while a separate rating service could commit one idempotent result per game ID. Repeated 30-minute runs with additional client VMs would help locate the first server bottleneck and distinguish it from generator saturation.
+
+\sub{Different transport, computation and geography}
+\textbf{UDP.} Async I/O would still suit many sockets. A datagram protocol would need sequence numbers for inputs, a rule for late or missing actions, and periodic authoritative snapshots so a client can recover from a lost update. The fixed simulation deadline remains useful across transports.
+
+\textbf{Server-hosted bots.} Move search would compete with the game clock. A bounded CPU worker or process pool could compute moves independently of the network tasks. A per-tick deadline would preserve the existing default-action behavior if a bot finishes late.
+
+\textbf{Multiple regions.} Matchmaking would weigh latency alongside Elo and widen the geographical search as a player waits. A single regional owner for each game could advance both boards. Unique result IDs and atomic two-player rating updates would prevent duplicate scoring after a retry or regional failover. Regional leaderboards could tolerate some propagation delay if clients are told how fresh they are.
+
+{\small\sffamily\color{teal}\bfseries Evidence in the project}\par
+{\small\raggedright The comparison tables use \code{bench/gce/summary.csv}, the per-run JSON summaries and \code{profile-100-*.txt}. Table 4 uses starting ratings from \code{matches.tsv} paired with ordered outcomes from \code{ratings.jsonl} in \code{bench/gce/raw-runs.tar.gz}. Build and workload settings are in \code{bench/gce/setup.json}.\par}
+\end{document}

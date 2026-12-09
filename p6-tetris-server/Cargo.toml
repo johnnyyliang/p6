@@ -1,0 +1,18 @@
+[package]
+name = "p6-tetris-server"
+version = "0.1.0"
+edition = "2024"
+description = "Networked multiplayer Tetris built on the P5 simulator"
+include = [
+    "src/**", "tests/**", "resources/*.json", "cli-tests/multi-player/basic.txt",
+    "load-generator", "bench/*.py", "bench/*.csv", "bench/README.md",
+    "bench/gce/*.csv", "bench/gce/*.json", "bench/gce/*.txt", "README.md", "Cargo.lock",
+]
+
+[dependencies]
+libc = "0.2"
+rand = "=0.10.3"
+rand_xoshiro = "=0.8.1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "net", "time", "macros", "io-util"] }

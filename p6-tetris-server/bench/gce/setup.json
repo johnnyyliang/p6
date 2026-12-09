@@ -1,0 +1,20 @@
+{
+  "experiment": "Short two-VM pilots",
+  "zone": "us-central1-c",
+  "server_machine_type": "c4d-highcpu-2",
+  "client_machine_type": "c4d-highcpu-2",
+  "client_vm_count": 1,
+  "os": "Debian 13 (trixie), x86_64",
+  "network": "Private IPv4 within one VPC subnet",
+  "compiler": "rustc 1.98.0 (88d9e12ae 2026-08-18), x86_64-unknown-linux-gnu",
+  "release_flags": "cargo build --locked --release, CARGO_PROFILE_RELEASE_DEBUG=1, RUSTFLAGS=-C force-frame-pointers=yes",
+  "bot_population": "Equal rotation of good, mixed and bad bots by registration index",
+  "load_seed": 4414,
+  "tick_target_hz": 60,
+  "max_game_ticks": 18000,
+  "warmup": "Each run starts with a fresh server, empty journal and new registrations.",
+  "cpu_percent": "One logical CPU at full utilization is 100 percent. Server samples cover the measurement process from startup through client teardown.",
+  "head_to_head": "The journal summary excludes the last ceil(N/2) games, the maximum number in flight when the generator closes connections.",
+  "timed_assignment_workload_seconds": 1800,
+  "timed_assignment_workload_completed": false
+}
