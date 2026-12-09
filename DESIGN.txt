@@ -1,0 +1,64 @@
+Tetris design
+Jonathan Liang (jl4482)
+Andrew Pung (akp87)
+
+Architecture
+
+resources.rs loads settings, shapes, and wall kicks. game.rs runs one board.
+Row zero is the floor. The board stores locked cells separately from the
+falling piece. A tick checks for top-out before clearing rows and returns the
+number cleared.
+
+bot.rs defines the bot interfaces. multiplayer.rs owns both boards and garbage
+queues. The main thread sends each bot thread the same frame, with its own
+board first. It records both replies before advancing either board. main.rs
+handles the CLI and trace files.
+
+Implementation
+
+Each board has separate seeded generators for the piece bag and garbage.
+Attacks cancel the sender's oldest pending rows. Both players cancel before
+either receives new garbage. When a batch's timer reaches zero, one random
+draw picks the hole shared by its rows. Replay treats missing frames at the
+end of a file as idle. A bot match ends at the first top-out.
+
+The bot tries each rotation and reachable column, then scores the hard drop.
+It penalizes holes, total height, peak height, and uneven neighbors. It
+rewards multiple clears. Ties favor fewer moves. The bot takes the first
+action and evaluates again next frame.
+
+The single-player bot splits the four rotations between two threads. good-bot
+runs the search on its client thread. bad-bot always hard drops. On a local 
+release build, samply found the placement search in 663 of 713 samples.
+Across 110,278 calls, good-bot averaged 5.9 microseconds per move, with a
+99th percentile of 9.2 microseconds. Starting a worker for the same search in
+single-player brought the average to 23.3 microseconds.
+
+Testing
+
+cargo test covers wall kicks, lock timing, and line clears. Multiplayer tests
+focus on simultaneous attacks, partial cancellation, and garbage top-out. All
+13 supplied CLI fixtures matched exactly. The bot cleared 40 lines in 430
+frames on the supplied seed. It also reached 40 on 255 more seeds, each made
+by repeating one byte 16 times. The good-bot player won from either seat
+against bad-bot, and replaying the trace files reproduced the final boards.
+
+Work credit
+
+Split work with Andrew Pung and Jonathan Liang, always worked together in person, so 
+collaborated on all parts.
+
+Known issues
+
+N/A
+
+AI Usage
+
+N/A
+
+Meta Comments
+
+We worked together for probably 10-15 hours as a rough estimate? Multiplayer
+took us the longest. There isn't much we would change about the assignment,
+it was pretty fun to do! I like that there were parts that could be implemented
+at our discretion, nice to have a bit of freedom. 
